@@ -1,0 +1,20 @@
+terraform {
+  required_version = ">=1.11.0"
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~>6.0"
+    }
+
+  }
+  backend "s3" {
+    bucket       = "yogesh-terraform-bucket"
+    region       = "ap-south-1"
+    key          = "prod/vpc-ec2/terraform.tfstate"
+    encrypt      = true
+    use_lockfile = true
+  }
+}
+provider "aws" {
+  region = "us-east-1"
+}
