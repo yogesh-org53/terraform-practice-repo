@@ -17,5 +17,6 @@ jobs:
           role-to-assume: arn:aws:iam::767397770552:role/terraform-plan-role
           aws-region: ap-south-1
       - run: terraform init -input=false -lockfile=readonly && terraform plan -out=tfplan
+      
 
         
