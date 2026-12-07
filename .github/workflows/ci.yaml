@@ -1,0 +1,22 @@
+name: ci
+on:
+  pull_request:
+    branches: [main]
+permissions:
+ id-token: write
+ contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source Code
+        uses: actions/checkout@v4
+      - name: Configure AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with: 
+          role-to-assume: arn:aws:iam::767397770552:role/terraform-plan-role
+          aws-region: ap-south-1
+      - run: terraform init -input=false -lockfile=readonly && terraform plan -out=tfplan
+      
+
+        
