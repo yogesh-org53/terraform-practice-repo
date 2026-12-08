@@ -1,13 +1,40 @@
-name: ci
+name: Terraform Platform
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'env/dev/**'
+      - 'modules/**'
   pull_request:
     branches: [main]
+    paths:
+      - 'env/dev/**'
+      - 'modules/**'
+  workflow_dispatch:
+    inputs: 
+      action:
+        description: 'Terraform action'
+        required: true
+        default: 'plan'
+        type: choice
+        options: [plan,apply,destroy]
+      confirm_destroy:
+        description: 'Type "destroy" to confirm destruction (required when action=destroy)'
+        required: false
+        default: ''
 permissions:
  id-token: write
  contents: read
+env:
+ TF_VERSION: '1.11.0'
+ AWS_REGION: ap-south-1
 jobs:
   plan:
+    name: Terraform plan
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: env/dev
     steps:
       - name: Checkout source Code
         uses: actions/checkout@v4
@@ -16,7 +43,24 @@ jobs:
         with: 
           role-to-assume: arn:aws:iam::767397770552:role/terraform-plan-role
           aws-region: ap-south-1
-      - run: terraform init -input=false -lockfile=readonly && terraform plan -out=tfplan
-      
+      - name: Setup Terraform 
+        uses: hashicorp/setup-terraform@v4
+        with: 
+          terraform_version: ${{env.TF_VERSION}}
+      - name: Terraform Format Check
+        id: fmt
+        run: terraform  fmt -check -recursive
+        continue-on-error: true
+      - name: Terraform init
+        id: init
+        run: terraform init
+      - name: Terraform validate
+        id: validate
+        run: terraform validate
+      - name: Terraform plan
+        id: plan
+        run: terraform plan -out=tfplan
+
+
 
         
