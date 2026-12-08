@@ -81,7 +81,7 @@ jobs:
     environment: prod
     defaults:
       run: 
-        working_directory: env/prod
+        working-directory: env/prod
     steps:
       - name: Checkout source Code
         uses: actions/checkout@v4
