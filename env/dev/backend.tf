@@ -13,6 +13,5 @@ terraform {
     key          = "vpc-ec2/terraform.tfstate"
     encrypt      = true
     use_lockfile = true
-    prevent_destroy= true
   }
 }
