@@ -69,6 +69,7 @@ jobs:
       
   plan:
     name: Terraform plan
+    needs: checks
     runs-on: ubuntu-latest
     defaults:
       run:

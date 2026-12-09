@@ -1,14 +1,14 @@
 terraform {
-    required_providers {
-        aws = {
-            source  = "hashicorp/aws"
-            version = "~> 6.0"
-        }
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
     }
+  }
 }
 resource "aws_vpc" "this" {
-    cidr_block = var.vpc
-    tags = {
+  cidr_block = var.vpc
+  tags = {
     Name = "my-vpc"
   }
 }

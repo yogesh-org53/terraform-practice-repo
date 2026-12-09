@@ -4,5 +4,5 @@ output "my_server_ip" {
 }
 output "instance_type" {
   description = "Instance ID of instance"
-  value = aws_instance.my_instance_new.instance_type
+  value       = aws_instance.my_instance_new.instance_type
 }

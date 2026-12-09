@@ -1,5 +1,5 @@
 resource "aws_security_group" "allow_http" {
-  name_prefix       = "${var.env}-nginx-web-sg"
+  name_prefix = "${var.env}-nginx-web-sg"
   description = "Allow http traffic from my ip"
   vpc_id      = var.vpc
   tags = {
