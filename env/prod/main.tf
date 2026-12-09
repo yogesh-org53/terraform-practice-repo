@@ -10,5 +10,5 @@ module "web" {
   env    = "prod"
 }
 resource "aws_s3_bucket" "bucket" {
-  name = "unencrypted-s3"
+  bucket = "unencrypted-s3"
 }
