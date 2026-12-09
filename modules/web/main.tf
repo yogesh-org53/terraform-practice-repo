@@ -1,3 +1,12 @@
+terraform {
+  required_version = ">=1.11.0"
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 6.0"
+    }
+  }
+}
 resource "aws_security_group" "allow_http" {
   name_prefix = "${var.env}-nginx-web-sg"
   description = "Allow http traffic from my ip"
