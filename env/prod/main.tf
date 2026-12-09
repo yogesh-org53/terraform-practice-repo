@@ -9,3 +9,6 @@ module "web" {
   i_type = "m5.large"
   env    = "prod"
 }
+resource "aws_s3_bucket" "bucket" {
+  name = "unencrypted-s3"
+}

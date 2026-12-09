@@ -33,6 +33,40 @@ env:
  TF_VERSION: '1.11.0'
  AWS_REGION: ap-south-1
 jobs:
+  checks:
+    name: Lint and Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source Code
+        uses: actions/checkout@v4
+      - name: Setup Terraform 
+        uses: hashicorp/setup-terraform@v4
+        with: 
+          terraform_version: ${{env.TF_VERSION}}
+      - name: Terraform fmt (whole repo)          # CHANGED: runs from repo root
+        run: terraform fmt -check -recursive -diff
+      - name: Terraform validate
+        working-directory: env/prod
+        run: |
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate
+      - name: Steup TFLint
+        uses: terraform-linters/setup-tflint@v4
+      - name: TFLint
+        env:
+          GITHUB_TOKEN: ${{github.token}}
+        run: |
+          tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
+          tflint --recursive --config "$GITHUB_WORKSPACE/.tflint.hcl"
+      - name: Checkov
+        run: |
+          pip install checkov
+          checkov -d . --framework terraform \
+          --external-checks-dir .checkov \
+          --soft-fail \
+          --hard-fail-on CKV_AWS_24,CKV_AWS_186 \
+          --compact
+      
   plan:
     name: Terraform plan
     runs-on: ubuntu-latest
@@ -58,9 +92,6 @@ jobs:
       - name: Terraform init
         id: init
         run: terraform init
-      - name: Terraform validate
-        id: validate
-        run: terraform validate
       - name: Terraform plan
         id: plan
         run: terraform plan -out=tfplan
