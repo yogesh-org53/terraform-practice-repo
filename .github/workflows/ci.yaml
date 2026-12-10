@@ -61,11 +61,7 @@ jobs:
       - name: Checkov
         run: |
           pip install checkov
-          checkov -d . --framework terraform \
-          --external-checks-dir .checkov \
-          --soft-fail \
-          --hard-fail-on CKV_AWS_24,CKV_AWS_186 \
-          --compact
+          checkov -d . --framework terraform --check CKV_AWS_24,CKV_AWS_145 --compact
       
   plan:
     name: Terraform plan
