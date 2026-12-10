@@ -1,44 +1,28 @@
 name: Terraform Platform
 on:
-  push:
-    branches: [main]
-    # paths:
-    #   - 'env/prod/**'
-    #   - 'modules/**'
-  pull_request:
-    branches: [main]
-    # paths:
-    #   - 'env/prod/**'
-    #   - 'modules/**'
+  schedule: 
+    - cron: '30 3 * * *'
   workflow_dispatch:
-    inputs: 
-      action:
-        description: 'Terraform action'
-        required: true
-        default: 'plan'
-        type: choice
-        options: [plan,apply]
-      # confirm_destroy:
-      #   description: 'Type "destroy" to confirm destruction (required when action=destroy)'
-      #   required: false
-      #   default: ''
 permissions:
  id-token: write
  contents: read
- pull-requests: write
+ issues: write
 concurrency:
  group: terraform-prod
  cancel-in-progress: false
 env:
- TF_VERSION: '1.11.0'
+ TF_VERSION: '1.16.4'
  AWS_REGION: ap-south-1
 jobs:
-  plan:
-    name: Terraform plan
+  drift:
     runs-on: ubuntu-latest
+    strategy: 
+      fail-fast: false
+      matrix:
+        env: [prod]
     defaults:
       run:
-        working-directory: env/prod
+        working-directory: env/${{matrix.env}}
     steps:
       - name: Checkout source Code
         uses: actions/checkout@v4
@@ -51,85 +35,46 @@ jobs:
         uses: hashicorp/setup-terraform@v4
         with: 
           terraform_version: ${{env.TF_VERSION}}
-      - name: Terraform Format Check
-        id: fmt
-        run: terraform  fmt -check -recursive
-        #continue-on-error: true
       - name: Terraform init
-        id: init
-        run: terraform init
-      - name: Terraform validate
-        id: validate
-        run: terraform validate
-      - name: Terraform plan
+        run: terraform init -input=false -lockfile=readonly
+      - name: Plan with detailed exit code
         id: plan
-        run: terraform plan -out=tfplan
-        #continue-on-error: true
-      - name: Plan as text
-        run: terraform show -no-color tfplan > plan.txt
-      - name: Show plan in run summary
-        run: cat plan.txt > "$GITHUB_STEP_SUMMARY"
-      - name: Comment plan on PR
-        if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
-        with: 
-          script: |
-            const plan = require('fs').readFileSync('env/prod/plan.txt', 'utf8');
-            await github.rest.issues.createComment({
-              ...context.repo,
-              issue_number: context.issue.number,
-              body: "### Terraform plan: env/prod\n```\n" + plan.slice(0, 60000) + "\n```"
-            });
-      - name: Check plan status
-        if: steps.plan.outcome == 'failure'
-        run: exit 1
-      - name: Upload Plan file
-        if: steps.plan.outcome == 'success'
-        uses: actions/upload-artifact@v7
-        with: 
-          name: tfplan
-          path: env/prod/tfplan
-          retention-days: 1
-  apply:
-    name: Terraform Apply
-    runs-on: ubuntu-latest
-    needs: plan
-    if: |
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' ||
-      (github.event_name == 'workflow_dispatch' && inputs.action == 'apply'))
-    environment: prod
-    defaults:
-      run: 
-        working-directory: env/prod
-    steps:
-      - name: Checkout source Code
-        uses: actions/checkout@v4
-      - name: Configure AWS
-        uses: aws-actions/configure-aws-credentials@v4
-        with: 
-          role-to-assume: arn:aws:iam::${{secrets.ACCOUNT_ID}}:role/terraform-apply-role
-          aws-region: ${{env.AWS_REGION}}
-      - name: Setup Terraform 
-        uses: hashicorp/setup-terraform@v4
-        with: 
-          terraform_version: ${{env.TF_VERSION}}
-      - name: Terraform init
-        run: terraform init
-      - name: Download Plan File
-        uses: actions/download-artifact@v7
-        with: 
-          name: tfplan
-          path: env/prod
-      - name: Terraform Apply
+        run: | 
+          set +e
+          terraform plan -input=false -lock-timeout=5m -no-color -detailed-exitcode > plan.txt 2>&1
+          code=$?
+          cat plan.txt
+          echo "exitcode=$code" >> "$GITHUB_OUTPUT"
+          if ["exitcode -eq 1"];then
+            echo "Plan failed (exit code 1)"
+            exit 1
+          fi
+
+      - name: Summary
         run: |
-          terraform apply \
-          -auto-approve \
-          tfplan
+          case "${{steps.plan.outputs.exitcode}}" in
+          0) echo "No drift in env/${{matrix.env}}" >> "$GITHUB_STEP_SUMMARY" ;;
+          2) echo "Drift detected in env/${{matrix.env}}" >>"$GITHUB_STEP_SUMMARY" ;;
+          esac
+      - name: Open or Update a drift issue
+        if: steps.plan.outputs.exitcode == '2'
+        env:
+          GH_TOKEN: ${{github.token}}
+        run: |
+          title="Drift detected: env/${{matrix.env}}"
+          run_url="${{github.server_url}}/${{github.repository}}/actions/runs/${{github.run_id}}"
+          body="The scheduled plan found changes in env/${{matrix.env}}. See the plan output: $run_url"
+          # Find an open drift issue with this title (empty if none)
+          number = $(gh issue list --repo "${{github.repository}}" \
+                    --label drift --state open \
+                    --search "\"$title\" in: title" \
+                    --json number --jq '.[0].number')
+          if [ -n "$number" ]; then
+             gh issue comment "$number" --repo "${{github.repository}}" --body "$body"
+          else
+             gh issue create --repo "${{github.repository}}" \
+             --title "$title" --body "$body" --label drift
+          fi
 
-
-    
-
-
-
+                  
         
