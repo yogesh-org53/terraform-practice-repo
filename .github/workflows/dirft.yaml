@@ -45,11 +45,10 @@ jobs:
           code=$?
           cat plan.txt
           echo "exitcode=$code" >> "$GITHUB_OUTPUT"
-          if ["$code -eq 1"];then
+          if [ "$code" -eq 1 ];then
             echo "Plan failed (exit code 1)"
             exit 1
           fi
-
       - name: Summary
         run: |
           case "${{steps.plan.outputs.exitcode}}" in
